@@ -26,7 +26,7 @@ logging.basicConfig(level=logging.INFO, handlers=[handler])
 logger = logging.getLogger(__name__)
 
 
-app = Flask(__name__
+app = Flask(__name__)
 API_URL = os.environ.get('API_URL', 'http://api:5000')
 
 APP_VERSION = os.environ.get('APP_VERSION', 'dev')
