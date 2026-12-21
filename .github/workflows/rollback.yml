@@ -1,0 +1,51 @@
+name: Rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      deployment:
+        description: 'Деплоймент для отката'
+        required: true
+        default: 'web-deployment'
+        type: choice
+        options:
+          - web-deployment
+          - api-deployment
+          - both
+      revision:
+        description: 'Ревизия (пусто = предыдущая)'
+        required: false
+        default: ''
+        type: string
+
+jobs:
+  rollback:
+    runs-on: [self-hosted, linux, x64, diploma-vm]
+    steps:
+      - name: История ревизий
+        run: |
+          kubectl rollout history deployment/web-deployment || true
+          kubectl rollout history deployment/api-deployment || true
+
+      - name: Откат
+        env:
+          DEPLOYMENT: ${{ inputs.deployment }}
+          REVISION: ${{ inputs.revision }}
+        run: |
+          set -e
+          undo() {
+            dep="$1"
+            if [ -n "$REVISION" ]; then
+              kubectl rollout undo "deployment/$dep" --to-revision="$REVISION"
+            else
+              kubectl rollout undo "deployment/$dep"
+            fi
+            kubectl rollout status "deployment/$dep" --timeout=120s
+          }
+          case "$DEPLOYMENT" in
+            web-deployment) undo web-deployment ;;
+            api-deployment) undo api-deployment ;;
+            both) undo api-deployment; undo web-deployment ;;
+            *) echo "неизвестный деплоймент: $DEPLOYMENT"; exit 1 ;;
+          esac
+          kubectl get deploy -o wide
