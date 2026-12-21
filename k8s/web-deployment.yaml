@@ -19,7 +19,7 @@ spec:
             - containerPort: 5050
           env:
             - name: API_URL
-              value: http://api-service:5000
+              value: http://api-servise:5000
           livenessProbe:
             httpGet:
               path: /health
