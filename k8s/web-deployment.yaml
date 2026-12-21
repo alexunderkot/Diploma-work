@@ -19,7 +19,7 @@ spec:
     spec:
       containers:
         - name: web
-          image: web:v1
+          image: web:v1x
           ports:
             - containerPort: 5050
           env:
