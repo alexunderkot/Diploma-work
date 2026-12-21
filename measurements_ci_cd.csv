@@ -1,0 +1,15 @@
+run,kind,run_id,title,conclusion,total_s,test_build_s,test_build_result,deploy_s,deploy_result,rollback_total_s,rollback_job_s,notes
+21,release,50889342429,release v21,success,223.0,45.0,success,166.0,success,,,
+22,release,50890306709,release v22,success,240.0,43.0,success,186.0,success,,,
+23,release,50891280768,release v23,success,267.0,51.0,success,185.0,success,,,
+24,release,50892332972,release v24,success,217.0,36.0,success,170.0,success,,,
+25,release,50893300124,release v25,success,205.0,40.0,success,154.0,success,,,
+26,K1,50894264696,release v26 (поломка 1),failure,18.0,10.0,failure,0.0,skipped,,,
+27,K1,50894508130,release v27 (поломка 1),failure,18.0,10.0,failure,0.0,skipped,,,
+28,K1,50894706334,release v28 (поломка 1),failure,18.0,10.0,failure,0.0,skipped,,,
+29,K5,50896258496,merge commit (поломка 5),failure,36.0,27.0,failure,0.0,skipped,,outlier:merge-commit
+30,K5,50896814163,release v30 (поломка 5),failure,16.0,8.0,failure,0.0,skipped,,,
+31,K5,50897069736,release v31 (поломка 5),failure,14.0,8.0,failure,0.0,skipped,,,
+34,K4,50900000958,release v34 (поломка 4),failure,278.0,41.0,success,226.0,failure,17.0,9.0,rollback ok
+35,K4,50901396244,release v35 (поломка 4),failure,336.0,36.0,success,288.0,failure,15.0,10.0,rollback ok
+36,K4,50902774427,release v36 (поломка 4),failure,264.0,35.0,success,217.0,failure,13.0,9.0,rollback ok
