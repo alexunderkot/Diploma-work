@@ -83,7 +83,7 @@ HTML = """
         <h1>Счётчик нажатий</h1>
         <div class="counter">{{ counter }}</div>
         <form method="POST" action="/click">
-            <button type="submit" class="btn">Нажми меня v302!</button>
+            <button type="submit" class="btn">Нажми меня v18!</button>
         </form>
         {% if error %}
         <div class="error">{{ error }}</div>
@@ -116,7 +116,7 @@ def health():
 @app.route('/click', methods=['POST'])
 def click():
     try:
-        requests.post(f'{API_URL}/incremen', timeout=5)
+        requests.post(f'{API_URL}/increment', timeout=5)
         logger.info('Click sent to api')
     except Exception as e:
         logger.error('Failed to reach api', extra={'error': str(e)})
