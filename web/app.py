@@ -83,7 +83,7 @@ HTML = """
         <h1>Счётчик нажатий</h1>
         <div class="counter">{{ counter }}</div>
         <form method="POST" action="/click">
-            <button type="submit" class="btn">Нажми меня v402!</button>
+            <button type="submit" class="btn">Нажми меня v18!</button>
         </form>
         {% if error %}
         <div class="error">{{ error }}</div>
