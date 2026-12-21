@@ -14,7 +14,7 @@ echo "$(ts) старт чек-листа"
 if kubectl rollout status deployment/web-deployment --timeout=60s >/dev/null 2>&1; then ok 1; else fail 1 "раскатка web не завершилась за 60 с"; fi
 
 # Шаг 2: все поды Running и готовы
-bad=$(kubectl get pods --no-headers | awk '{split($2,a,"/"); if ($3!="Running" || a[1]!=a[2]) print $1}')
+bad=$(kubectl get pods --no-headers | awk '{split($2,a,"/"); if ($3=="Terminating") next; if ($3!="Running" || a[1]!=a[2]) print $1}')
 if [ -z "$bad" ]; then ok 2; else fail 2 "поды не готовы: $(echo $bad)"; fi
 
 # Шаг 3: на странице нет сообщений об ошибке
