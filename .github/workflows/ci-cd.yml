@@ -98,6 +98,11 @@ jobs:
       - name: Применить манифесты
         run: kubectl apply -f k8s/
 
+      - name: Дождаться раскатки обоих деплойментов
+        run: |
+          kubectl rollout status deployment/api-deployment --timeout=120s
+          kubectl rollout status deployment/web-deployment --timeout=120s
+      
       - name: Чек-лист
         run: |
           pkill -f 'kubectl port-forward.*5050:5050' || true
