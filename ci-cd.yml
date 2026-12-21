@@ -1,0 +1,112 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: diploma-cd-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_PREFIX: ghcr.io/alexunderkot/diploma-work
+
+jobs:
+  test-build:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Установить зависимости
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r api/requirements.txt -r web/requirements.txt -r requirements-dev.txt
+
+      - name: pytest
+        run: pytest -q
+
+      - name: Определить версию
+        id: version
+        env:
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          n=$(printf '%s\n' "$COMMIT_MSG" | sed -n 's/.*release v\([0-9][0-9]*\).*/\1/p' | head -1)
+          if [ -z "$n" ]; then
+            n="${{ github.run_number }}"
+          fi
+          echo "tag=v${n}" >> "$GITHUB_OUTPUT"
+
+      - name: Login в GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Собрать и запушить образы
+        run: |
+          TAG="${{ steps.version.outputs.tag }}"
+          docker build --build-arg APP_VERSION="$TAG" -t "$IMAGE_PREFIX-api:$TAG" ./api
+          docker build --build-arg APP_VERSION="$TAG" -t "$IMAGE_PREFIX-web:$TAG" ./web
+          docker push "$IMAGE_PREFIX-api:$TAG"
+          docker push "$IMAGE_PREFIX-web:$TAG"
+
+  deploy:
+    needs: test-build
+    runs-on: [self-hosted, linux, x64, diploma-vm]
+    env:
+      TAG: ${{ needs.test-build.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Login в GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Забрать образы
+        run: |
+          docker pull "$IMAGE_PREFIX-api:$TAG"
+          docker pull "$IMAGE_PREFIX-web:$TAG"
+
+      - name: Загрузить образы в minikube
+        run: |
+          minikube image load "$IMAGE_PREFIX-api:$TAG"
+          minikube image load "$IMAGE_PREFIX-web:$TAG"
+
+      - name: Подставить теги в манифесты
+        run: |
+          git checkout HEAD -- k8s/
+          sed -i -E "s|^([[:space:]]*image:[[:space:]]*)api:v1[[:space:]]*$|\1${IMAGE_PREFIX}-api:${TAG}|" k8s/api-deployment.yaml
+          sed -i -E "s|^([[:space:]]*image:[[:space:]]*)web:v1[[:space:]]*$|\1${IMAGE_PREFIX}-web:${TAG}|" k8s/web-deployment.yaml
+          grep -n 'image:' k8s/api-deployment.yaml k8s/web-deployment.yaml
+
+      - name: Применить манифесты
+        run: kubectl apply -f k8s/
+
+      - name: Чек-лист
+        run: |
+          pkill -f 'kubectl port-forward.*5050:5050' || true
+          nohup kubectl port-forward --address 127.0.0.1 service/web-service 5050:5050 >/tmp/port-forward.log 2>&1 &
+          PF_PID=$!
+          sleep 1
+          chmod +x checklist.sh
+          set +e
+          ./checklist.sh
+          rc=$?
+          kill "$PF_PID" 2>/dev/null || true
+          exit "$rc"
