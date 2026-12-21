@@ -29,6 +29,7 @@ logger = logging.getLogger(__name__)
 app = Flask(__name__)
 API_URL = os.environ.get('API_URL', 'http://api:5000')
 
+APP_VERSION = os.environ.get('APP_VERSION', 'dev')
 
 HTML = """
 <!DOCTYPE html>
@@ -112,6 +113,21 @@ def health():
         'api_status': api_status
     }
 
+
+@app.route('/version')
+def version():
+    return {'service': 'web', 'version': APP_VERSION}
+
+
+@app.route('/ready')
+def ready():
+    try:
+        r = requests.get(f'{API_URL}/ready', timeout=3)
+        if r.status_code == 200:
+            return {'status': 'ready', 'service': 'web'}, 200
+        return {'status': 'not ready', 'service': 'web', 'api_status': r.status_code}, 503
+    except Exception as e:
+        return {'status': 'not ready', 'service': 'web', 'error': str(e)}, 503
 
 @app.route('/click', methods=['POST'])
 def click():

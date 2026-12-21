@@ -26,3 +26,9 @@ spec:
               port: 5050
             initialDelaySeconds: 10
             periodSeconds: 3
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 5050
+            periodSeconds: 2
+            failureThreshold: 3

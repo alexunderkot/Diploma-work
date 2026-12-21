@@ -29,6 +29,7 @@ app = Flask(__name__)
 
 
 redis_client = redis.Redis(host=os.environ.get('REDIS_HOST', 'redis-service'), port=6379, decode_responses=True)
+APP_VERSION = os.environ.get('APP_VERSION', 'dev')
 
 def read_data():
     counter = redis_client.get('counter')
@@ -50,6 +51,19 @@ def write_data(data):
 def health():
     return jsonify({'status': 'ok', 'service': 'api'})
 
+@app.route('/version')
+def version():
+    return jsonify({'service': 'api', 'version': APP_VERSION})
+
+
+@app.route('/ready')
+def ready():
+    try:
+        redis_client.ping()
+        return jsonify({'status': 'ready', 'service': 'api'}), 200
+    except Exception as e:
+        logger.error('Redis not ready', extra={'error': str(e)})
+        return jsonify({'status': 'not ready', 'service': 'api'}), 503
 
 @app.route('/counter')
 def get_counter():
