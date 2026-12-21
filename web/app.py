@@ -26,7 +26,7 @@ logging.basicConfig(level=logging.INFO, handlers=[handler])
 logger = logging.getLogger(__name__)
 
 
-app = Flask(__name__)
+app = Flask(__name__
 API_URL = os.environ.get('API_URL', 'http://api:5000')
 
 
@@ -83,7 +83,7 @@ HTML = """
         <h1>Счётчик нажатий</h1>
         <div class="counter">{{ counter }}</div>
         <form method="POST" action="/click">
-            <button type="submit" class="btn">Нажми меня v18!</button>
+            <button type="submit" class="btn">Нажми меня v101!</button>
         </form>
         {% if error %}
         <div class="error">{{ error }}</div>
