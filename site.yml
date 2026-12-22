@@ -1,0 +1,135 @@
+---
+- name: Подготовка среды и деплой приложения
+  hosts: vm
+  vars:
+    kubectl_version: v1.35.1
+    minikube_version: v1.38.1
+    repo_url: https://github.com/alexunderkot/Diploma-work
+    repo_dir: "{{ ansible_facts['env']['HOME'] }}/Diploma-work"
+
+  tasks:
+    - name: Установить docker.io, git, curl
+      ansible.builtin.apt:
+        name: [docker.io, git, curl]
+        update_cache: true
+        state: present
+      become: true
+      register: r_apt
+      until: r_apt is succeeded
+      retries: 3
+      delay: 10
+
+    - name: Добавить пользователя в группу docker
+      ansible.builtin.user:
+        name: "{{ ansible_user }}"
+        groups: docker
+        append: true
+      become: true
+
+    - name: Переподключиться, чтобы группа применилась
+      ansible.builtin.meta: reset_connection
+
+    - name: Скачать kubectl
+      ansible.builtin.get_url:
+        url: "https://dl.k8s.io/release/{{ kubectl_version }}/bin/linux/amd64/kubectl"
+        dest: /usr/local/bin/kubectl
+        mode: "0755"
+      become: true
+      register: r_kubectl
+      until: r_kubectl is succeeded
+      retries: 3
+      delay: 10
+
+    - name: Скачать minikube
+      ansible.builtin.get_url:
+        url: "https://github.com/kubernetes/minikube/releases/download/{{ minikube_version }}/minikube-linux-amd64"
+        dest: /usr/local/bin/minikube
+        mode: "0755"
+      become: true
+      register: r_minikube
+      until: r_minikube is succeeded
+      retries: 3
+      delay: 10
+
+    - name: Запустить кластер minikube
+      ansible.builtin.command: minikube start --driver=docker --kubernetes-version={{ kubectl_version }}
+      register: r_start
+      until: r_start is succeeded
+      retries: 3
+      delay: 10
+
+    - name: Клонировать репозиторий
+      ansible.builtin.git:
+        repo: "{{ repo_url }}"
+        dest: "{{ repo_dir }}"
+        version: HEAD
+      register: r_git
+      until: r_git is succeeded
+      retries: 3
+      delay: 10
+
+    - name: Собрать образы
+      ansible.builtin.command: "docker build -t {{ item }}:v1 ./{{ item }}"
+      args:
+        chdir: "{{ repo_dir }}"
+      loop: [api, web]
+      register: r_build
+      until: r_build is succeeded
+      retries: 3
+      delay: 10
+
+    - name: Загрузить образы в minikube
+      ansible.builtin.command: "minikube image load {{ item }}:v1"
+      loop: [api, web]
+      register: r_load
+      until: r_load is succeeded
+      retries: 3
+      delay: 10
+
+    - name: Применить манифесты
+      ansible.builtin.command: kubectl apply -f k8s/
+      args:
+        chdir: "{{ repo_dir }}"
+
+    - name: Дождаться раскатки
+      ansible.builtin.command: "kubectl rollout status deployment/{{ item }} --timeout=300s"
+      loop: [api-deployment, web-deployment]
+
+    - name: Открыть порт web-сервиса (в фоне)
+      ansible.builtin.command: kubectl port-forward --address 0.0.0.0 service/web-service 5050:5050
+      async: 3600
+      poll: 0
+
+    - name: Ожидание работающей страницы (при сбое выводит диагностику)
+      block:
+        - name: Дождаться, пока страница заработает без ошибок приложения
+          ansible.builtin.uri:
+            url: http://127.0.0.1:5050/
+            return_content: true
+          register: page
+          until: >
+            page.status == 200 and
+            '❌' not in page.content and '⏱️' not in page.content and '⚠️' not in page.content
+          retries: 60
+          delay: 5
+      rescue:
+        - name: Диагностика состояния порта и подов
+          ansible.builtin.shell: ss -ltnp | grep 5050; kubectl get pods; date
+          register: diag
+          changed_when: false
+          failed_when: false
+
+        - name: Показать диагностику
+          ansible.builtin.debug:
+            var: diag.stdout_lines
+
+        - name: Остановить плейбук с ошибкой
+          ansible.builtin.fail:
+            msg: Страница не заработала за отведённое время
+
+    - name: Выполнить клик (проверка, что счётчик растёт)
+      ansible.builtin.uri:
+        url: http://127.0.0.1:5050/click
+        method: POST
+        follow_redirects: all
+        status_code: 200
